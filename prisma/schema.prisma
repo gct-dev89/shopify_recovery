@@ -1,0 +1,83 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  store         Store?
+  stripeCustomerId String? @unique
+  stripeSubscriptionId String? @unique
+  subscriptionStatus String @default("inactive")
+  subscriptionCurrentPeriodEnd DateTime?
+  
+  @@map("users")
+}
+
+model Store {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  shopifyShop     String   @unique
+  shopifyAccessToken String
+  shopifyScope    String
+  isActive        Boolean  @default(true)
+  automationEnabled Boolean @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recoveryEvents  RecoveryEvent[]
+  emailTemplates  EmailTemplate[]
+  
+  @@map("stores")
+}
+
+model RecoveryEvent {
+  id              String   @id @default(cuid())
+  storeId         String
+  eventType       String
+  customerEmail   String
+  customerName    String?
+  orderId         String?
+  checkoutId      String?
+  amount          Float?
+  currency        String   @default("EUR")
+  status          String   @default("pending")
+  emailSentAt     DateTime?
+  recoveredAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  @@map("recovery_events")
+}
+
+model EmailTemplate {
+  id              String   @id @default(cuid())
+  storeId         String
+  templateType    String
+  subject         String
+  body            String
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  @@unique([storeId, templateType])
+  @@map("email_templates")
+}
